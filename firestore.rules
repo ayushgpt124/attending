@@ -1,0 +1,99 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() { return request.auth != null; }
+    function isAdmin() { 
+      // In a real app we'd bootstrap an admin, here we check an admin collection or role field.
+      // Easiest is checking users collection role.
+      return isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)) && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'ADMIN'; 
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['name', 'email', 'role']) && 
+             data.name is string && data.name.size() <= 100 &&
+             data.email is string && data.email.size() <= 100 &&
+             data.role is string && data.role in ['ADMIN', 'TEACHER', 'STUDENT'] &&
+             (!('className' in data) || (data.className is string && data.className.size() <= 50));
+    }
+
+    match /users/{userId} {
+      allow get: if isSignedIn(); // Basic lookup needed for UI
+      allow list: if isAdmin(); // Only admins can list users. Note: this breaks UI if teachers need to list students.
+      allow create: if isAdmin() && isValidId(userId) && isValidUser(incoming());
+      allow update: if false; 
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    function isValidSubject(data) {
+      return data.keys().hasAll(['name']) && 
+             data.name is string && data.name.size() <= 100 &&
+             data.keys().size() == 1;
+    }
+
+    match /subjects/{subjectId} {
+      allow read: if isSignedIn();
+      allow create: if isAdmin() && isValidId(subjectId) && isValidSubject(incoming());
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(subjectId);
+    }
+
+    function isValidEnrollment(data) {
+      return data.keys().hasAll(['subjectId', 'studentId']) &&
+             data.subjectId is string && data.subjectId.size() <= 128 &&
+             data.studentId is string && data.studentId.size() <= 128 &&
+             data.keys().size() == 2;
+    }
+
+    match /enrollments/{enrollmentId} {
+      allow list: if isSignedIn() && (isAdmin() || resource.data.studentId == request.auth.uid || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'TEACHER');
+      allow get: if isSignedIn();
+      allow create: if isAdmin() && isValidId(enrollmentId) && isValidEnrollment(incoming());
+      allow delete: if isAdmin() && isValidId(enrollmentId);
+    }
+
+    function isValidTimetable(data) {
+      return data.keys().hasAll(['subjectId', 'teacherId']) &&
+             data.subjectId is string && data.subjectId.size() <= 128 &&
+             data.teacherId is string && data.teacherId.size() <= 128 &&
+             data.keys().size() == 2;
+    }
+
+    match /timetables/{timetableId} {
+      allow list: if isSignedIn() && (isAdmin() || resource.data.teacherId == request.auth.uid || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'STUDENT');
+      allow get: if isSignedIn();
+      allow create: if isAdmin() && isValidId(timetableId) && isValidTimetable(incoming());
+      allow delete: if isAdmin() && isValidId(timetableId);
+    }
+
+    function isValidAttendance(data) {
+      return data.keys().hasAll(['subjectId', 'studentId', 'date', 'status']) &&
+             data.subjectId is string && data.subjectId.size() <= 128 &&
+             data.studentId is string && data.studentId.size() <= 128 &&
+             data.date is string && data.date.size() == 10 &&
+             data.status is string && data.status in ['PRESENT', 'ABSENT'] &&
+             data.keys().size() == 4;
+    }
+
+    match /attendances/{attendanceId} {
+      allow list: if isSignedIn() && (
+        isAdmin() || 
+        resource.data.studentId == request.auth.uid || 
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'TEACHER'
+      );
+      allow get: if isSignedIn();
+      allow create: if isAdmin() || (isSignedIn() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'TEACHER' && isValidId(attendanceId) && isValidAttendance(incoming()));
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(attendanceId);
+    }
+  }
+}

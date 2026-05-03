@@ -1,0 +1,88 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+enum Role {
+  ADMIN
+  TEACHER
+  STUDENT
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+}
+
+model User {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  password  String   // Hashed password
+  name      String
+  role      Role     @default(STUDENT)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  studentEnrollments Enrollment[] @relation("StudentEnrollments")
+  teacherTimetables  Timetable[]  @relation("TeacherTimetables")
+  attendances        Attendance[]
+}
+
+model Subject {
+  id          String   @id @default(uuid())
+  name        String   @unique
+  description String?
+  createdAt   DateTime @default(now())
+
+  // Relations
+  enrollments Enrollment[]
+  timetables  Timetable[]
+  attendances Attendance[]
+}
+
+model Enrollment {
+  id        String   @id @default(uuid())
+  studentId String
+  subjectId String
+  createdAt DateTime @default(now())
+
+  student   User    @relation("StudentEnrollments", fields: [studentId], references: [id])
+  subject   Subject @relation(fields: [subjectId], references: [id])
+
+  @@unique([studentId, subjectId])
+}
+
+model Timetable {
+  id        String   @id @default(uuid())
+  teacherId String
+  subjectId String
+  dayOfWeek String   // e.g., "Monday"
+  startTime String   // e.g., "09:00"
+  endTime   String   // e.g., "10:30"
+
+  teacher   User    @relation("TeacherTimetables", fields: [teacherId], references: [id])
+  subject   Subject @relation(fields: [subjectId], references: [id])
+}
+
+model Attendance {
+  id        String           @id @default(uuid())
+  date      DateTime
+  status    AttendanceStatus
+  studentId String
+  subjectId String
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+
+  student   User    @relation(fields: [studentId], references: [id])
+  subject   Subject @relation(fields: [subjectId], references: [id])
+
+  @@unique([date, studentId, subjectId]) // A student has one record per subject per day
+}

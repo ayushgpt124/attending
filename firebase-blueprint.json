@@ -1,0 +1,79 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "A user in the system.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "role": { "type": "string", "enum": ["ADMIN", "TEACHER", "STUDENT"] },
+        "className": { "type": "string" }
+      },
+      "required": ["name", "email", "role"]
+    },
+    "Subject": {
+      "title": "Subject",
+      "description": "A class subject.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" }
+      },
+      "required": ["name"]
+    },
+    "Enrollment": {
+      "title": "Enrollment",
+      "description": "Student subject enrollment.",
+      "type": "object",
+      "properties": {
+        "subjectId": { "type": "string" },
+        "studentId": { "type": "string" }
+      },
+      "required": ["subjectId", "studentId"]
+    },
+    "Timetable": {
+      "title": "Timetable",
+      "description": "Teacher subject assignment.",
+      "type": "object",
+      "properties": {
+        "subjectId": { "type": "string" },
+        "teacherId": { "type": "string" }
+      },
+      "required": ["subjectId", "teacherId"]
+    },
+    "Attendance": {
+      "title": "Attendance",
+      "description": "Student attendance record.",
+      "type": "object",
+      "properties": {
+        "subjectId": { "type": "string" },
+        "studentId": { "type": "string" },
+        "date": { "type": "string" },
+        "status": { "type": "string", "enum": ["PRESENT", "ABSENT"] }
+      },
+      "required": ["subjectId", "studentId", "date", "status"]
+    }
+  },
+  "firestore": {
+    "users": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "Users collection."
+    },
+    "subjects": {
+      "schema": { "$ref": "#/entities/Subject" },
+      "description": "Subjects collection."
+    },
+    "enrollments": {
+      "schema": { "$ref": "#/entities/Enrollment" },
+      "description": "Enrollments collection."
+    },
+    "timetables": {
+      "schema": { "$ref": "#/entities/Timetable" },
+      "description": "Timetables collection."
+    },
+    "attendances": {
+      "schema": { "$ref": "#/entities/Attendance" },
+      "description": "Attendances collection."
+    }
+  }
+}
